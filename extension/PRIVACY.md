@@ -9,4 +9,4 @@ PrePresenter processes audio on your own computer.
 - **No collection:** PrePresenter collects no personal data, has no analytics, and makes no network requests of its own.
 - **Meeting sites:** PrePresenter runs only on zoom.us and web.skype.com. On those pages it changes the microphone audio the page receives, and it does not read or change anything else on the page.
 - **Tab capture:** When you click "Process this tab," Chrome captures that tab's audio for processing. Capture stops when you click stop or close the tab.
-- **Contact:** Questions about this policy can be sent to the publisher's support address listed on the Chrome Web Store page.
+- **Contact:** There is currently no support contact for PrePresenter.
