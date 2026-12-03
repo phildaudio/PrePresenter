@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>PrePresenter</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <h1>PrePresenter</h1>
+    <label class="bypass"><input type="checkbox" id="bypass"> Bypass <kbd>Alt+Shift+B</kbd></label>
+    <button id="rtaToggle" class="rta-toggle">RTA off</button>
+    <label class="eqstep">EQ step
+      <select id="eqStep">
+        <option value="0.25">0.25 dB</option>
+        <option value="0.5">0.5 dB</option>
+      </select>
+    </label>
+  </header>
+
+  <main class="columns">
+    <section class="col">
+      <h2>Mic (input)</h2>
+      <div id="micGate"></div>
+      <div class="block">
+        <h3>Parametric EQ</h3>
+        <div id="micEq" class="eq"></div>
+      </div>
+      <div class="block">
+        <h3>Compressor</h3>
+        <div id="micComp" class="knobs"></div>
+        <canvas id="micGraph" width="340" height="110"></canvas>
+      </div>
+      <div class="block">
+        <h3>Headphone monitor</h3>
+        <div id="monitor"></div>
+      </div>
+      <div class="actions">
+        <button id="testMic">Test mic</button>
+        <span class="hint">Use headphones.</span>
+      </div>
+    </section>
+
+    <section class="col">
+      <h2>Speaker (this tab)</h2>
+      <div id="spkGate"></div>
+      <div class="block">
+        <h3>Parametric EQ</h3>
+        <div id="spkEq" class="eq"></div>
+      </div>
+      <div class="block">
+        <h3>Compressor</h3>
+        <div id="spkComp" class="knobs"></div>
+        <canvas id="spkGraph" width="340" height="110"></canvas>
+      </div>
+      <div class="actions">
+        <button id="tabBtn">Process this tab</button>
+        <span id="tabState" class="hint"></span>
+      </div>
+    </section>
+  </main>
+
+  <section class="presets">
+    <h2>Presets</h2>
+    <div id="chips" class="chips"></div>
+    <div class="actions">
+      <input id="presetName" type="text" placeholder="Preset name">
+      <button id="presetSave">Save current</button>
+      <button id="siteBtn">Auto-apply on this site</button>
+    </div>
+    <p class="hint">Click a preset to load it. Right-click to delete. • = used by at least one site.</p>
+    <p id="siteInfo" class="hint"></p>
+  </section>
+
+  <p id="status" class="hint"></p>
+
+  <script src="../shared/audio-chain.js"></script>
+  <script src="knob.js"></script>
+  <script src="graph.js"></script>
+  <script src="eqgraph.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

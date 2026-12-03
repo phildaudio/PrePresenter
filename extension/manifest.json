@@ -1,0 +1,40 @@
+{
+  "manifest_version": 3,
+  "name": "PrePresenter",
+  "version": "0.1.0",
+  "description": "EQ, compressor and noise gate for your mic in Zoom and Skype web, plus EQ and compression for the audio of one tab.",
+  "minimum_chrome_version": "116",
+  "permissions": ["activeTab", "tabCapture", "offscreen", "storage", "scripting"],
+  "host_permissions": ["https://zoom.us/*", "https://*.zoom.us/*", "https://web.skype.com/*"],
+  "background": {
+    "service_worker": "background/service-worker.js"
+  },
+  "action": {
+    "default_title": "PrePresenter",
+    "default_popup": "popup/popup.html"
+  },
+  "commands": {
+    "toggle-bypass": {
+      "suggested_key": { "default": "Alt+Shift+B" },
+      "description": "Toggle PrePresenter bypass"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://zoom.us/*", "https://*.zoom.us/*", "https://web.skype.com/*"],
+      "js": ["shared/audio-chain.js", "page/mic-override.js"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://zoom.us/*", "https://*.zoom.us/*", "https://web.skype.com/*"],
+      "js": ["content/meet-content.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'"
+  }
+}

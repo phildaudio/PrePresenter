@@ -1,0 +1,17 @@
+Welcome to PrePresenter!
+
+Thanks for helping test the extension! PrePresenter cleans up your microphone and one tab's audio with an EQ, a compressor and a noise gate. Your feedback will help make the controls clearer and the sound better.
+
+How to install from the ZIP
+1. Download the ZIP and extract all files into a permanent folder.
+2. Open Chrome and enter chrome://extensions in the address bar.
+3. Turn on Developer mode in the top-right corner.
+4. Click Load unpacked.
+5. Select the extracted "extension" folder, the one containing manifest.json.
+6. Click Chrome's puzzle-piece Extensions button and pin PrePresenter.
+7. Open Zoom web or Skype web, then click PrePresenter to open its controls.
+Keep the extracted folder in place; Chrome loads the extension from there.
+
+Works in Chrome only, on zoom.us and web.skype.com. Everything runs on your computer. See extension/PRIVACY.md.
+
+This is an experimental prototype. Thanks for your time and feedback!
