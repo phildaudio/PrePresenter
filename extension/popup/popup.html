@@ -8,6 +8,8 @@
 <body>
   <header>
     <h1>PrePresenter</h1>
+    <button id="tabBtn">Process this tab</button>
+    <span id="tabState" class="hint"></span>
     <label class="bypass"><input type="checkbox" id="bypass"> Bypass <kbd>Alt+Shift+B</kbd></label>
     <button id="rtaToggle" class="rta-toggle">RTA off</button>
     <label class="eqstep">EQ step
@@ -52,10 +54,6 @@
         <h3>Compressor</h3>
         <div id="spkComp" class="knobs"></div>
         <canvas id="spkGraph" width="340" height="110"></canvas>
-      </div>
-      <div class="actions">
-        <button id="tabBtn">Process this tab</button>
-        <span id="tabState" class="hint"></span>
       </div>
     </section>
   </main>
