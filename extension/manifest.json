@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PrePresenter",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "EQ, compressor and noise gate for your mic in Zoom and Skype web, plus EQ and compression for the audio of one tab.",
   "minimum_chrome_version": "116",
   "permissions": ["activeTab", "tabCapture", "offscreen", "storage", "scripting"],
