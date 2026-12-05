@@ -105,6 +105,10 @@ All paths below are relative to `extension/`.
 **Privacy**
 - DevTools network panel shows no requests from the extension during use.
 
+## Credits
+
+The Simple Compressor's auto gain, with its 6 dB cap, is based on the auto gain in [Epaclectic](https://github.com/phildaudio/Epaclectic) by phildaudio, released under the MIT License.
+
 ## Known limits and open points
 
 - Whether Zoom and Skype always call the wrapped `getUserMedia` (joins, mic switches, reconnects) is not yet verified. If a site bypasses it, that site's mic is unprocessed.
