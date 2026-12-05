@@ -12,9 +12,9 @@
     <button id="themeToggle" type="button">Light mode</button>
     <button id="tabBtn">Process this tab</button>
     <span id="tabState" class="hint"></span>
-    <label class="bypass"><input type="checkbox" id="bypass"> Bypass <kbd>Alt+Shift+B</kbd></label>
-    <button id="rtaToggle" class="rta-toggle">RTA off</button>
-    <label class="eqstep">EQ step
+    <label class="bypass" title="Turns all processing off so you can hear the raw audio. Same as Alt+Shift+B."><input type="checkbox" id="bypass"> Bypass <kbd>Alt+Shift+B</kbd></label>
+    <button id="rtaToggle" class="rta-toggle" title="Shows a live spectrum behind the EQ curve.">RTA off</button>
+    <label class="eqstep" title="How much each EQ drag or key press changes the gain.">EQ step
       <select id="eqStep">
         <option value="0.25">0.25 dB</option>
         <option value="0.5">0.5 dB</option>
@@ -23,39 +23,55 @@
   </header>
 
   <main class="columns">
-    <section class="col">
-      <h2>Mic (input)</h2>
-      <div id="micGate"></div>
-      <div class="block">
-        <h3>Parametric EQ</h3>
-        <div id="micEq" class="eq"></div>
-      </div>
-      <div class="block">
-        <h3>Compressor</h3>
-        <div id="micComp" class="knobs"></div>
-        <canvas id="micGraph" width="340" height="110"></canvas>
-      </div>
-      <div class="block">
-        <h3>Headphone monitor</h3>
-        <div id="monitor"></div>
-      </div>
-      <div class="actions">
-        <button id="testMic">Test mic</button>
-        <span class="hint">Use headphones.</span>
+    <section class="col" data-box="micSec">
+      <h2>Mic (input) <button class="min" data-min="micSec" type="button"></button></h2>
+      <div class="body">
+        <div id="micGate"></div>
+        <div class="block" data-box="micEq">
+          <h3>Parametric EQ <button class="min" data-min="micEq" type="button"></button></h3>
+          <div class="body">
+            <div id="micEqMode" class="mode"></div>
+            <div id="micEq" class="eq"></div>
+          </div>
+        </div>
+        <div class="block" data-box="micComp">
+          <h3>Compressor <button class="min" data-min="micComp" type="button"></button></h3>
+          <div class="body">
+            <div id="micCompMode" class="mode"></div>
+            <div id="micComp" class="knobs"></div>
+            <canvas id="micGraph" width="340" height="110"></canvas>
+          </div>
+        </div>
+        <div class="block">
+          <h3>Headphone monitor</h3>
+          <div id="monitor"></div>
+        </div>
+        <div class="actions">
+          <button id="testMic">Test mic</button>
+          <span class="hint">Use headphones.</span>
+        </div>
       </div>
     </section>
 
-    <section class="col">
-      <h2>Speaker (this tab)</h2>
-      <div id="spkGate"></div>
-      <div class="block">
-        <h3>Parametric EQ</h3>
-        <div id="spkEq" class="eq"></div>
-      </div>
-      <div class="block">
-        <h3>Compressor</h3>
-        <div id="spkComp" class="knobs"></div>
-        <canvas id="spkGraph" width="340" height="110"></canvas>
+    <section class="col" data-box="spkSec">
+      <h2>Speaker (this tab) <button class="min" data-min="spkSec" type="button"></button></h2>
+      <div class="body">
+        <div id="spkGate"></div>
+        <div class="block" data-box="spkEq">
+          <h3>Parametric EQ <button class="min" data-min="spkEq" type="button"></button></h3>
+          <div class="body">
+            <div id="spkEqMode" class="mode"></div>
+            <div id="spkEq" class="eq"></div>
+          </div>
+        </div>
+        <div class="block" data-box="spkComp">
+          <h3>Compressor <button class="min" data-min="spkComp" type="button"></button></h3>
+          <div class="body">
+            <div id="spkCompMode" class="mode"></div>
+            <div id="spkComp" class="knobs"></div>
+            <canvas id="spkGraph" width="340" height="110"></canvas>
+          </div>
+        </div>
       </div>
     </section>
   </main>

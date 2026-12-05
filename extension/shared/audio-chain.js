@@ -73,19 +73,75 @@
 
   const COMP_DEFAULT = { threshold: -24, ratio: 3, attack: 0.01, release: 0.25, makeup: 0 };
 
+  // Simple EQ: an optional high-pass at 100 Hz, then six gain sliders. The
+  // sliders drive the six bands of the chain. They are not in the full EQ.
+  const SIMPLE_BANDS = [
+    { key: 'bass', type: 'bell', freq: 200, q: 0.9 },        // 100-300 Hz
+    { key: 'body', type: 'bell', freq: 450, q: 1 },          // 300-600 Hz
+    { key: 'honky', type: 'bell', freq: 800, q: 1.2 },       // 600 Hz-1 kHz
+    { key: 'clarity', type: 'bell', freq: 2500, q: 1 },      // 1-4 kHz
+    { key: 'consonants', type: 'bell', freq: 5000, q: 1 },   // 4-6 kHz
+    { key: 'air', type: 'highshelf', freq: 6000, q: 0.707 }  // 6 kHz and up
+  ];
+  const HPF_FREQ = 100;
+  const SIMPLE_EQ_DEFAULT = { hpf: false, bass: 0, body: 0, honky: 0, clarity: 0, consonants: 0, air: 0 };
+  const SIMPLE_COMP_DEFAULT = { amount: 0.5, autoGain: true };
+  const AUTO_GAIN_MAX_DB = 6; // same cap as Epaclectic's auto gain
+
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+  // One slider, 0 to 1. Higher means more compression: the threshold drops and the ratio rises.
+  // Auto gain adds makeup gain for the level the compressor takes away, capped at AUTO_GAIN_MAX_DB.
+  function simpleCompParams(sc) {
+    const a = clamp(Number(sc.amount) || 0, 0, 1);
+    const threshold = -6 - 34 * a;
+    const ratio = 1 + 9 * a;
+    const reduction = -threshold * (1 - 1 / ratio);
+    const makeup = sc.autoGain ? Math.min(AUTO_GAIN_MAX_DB, reduction * 0.5) : 0;
+    return { threshold, ratio, attack: 0.01, release: 0.25, makeup };
+  }
+
+  // Turns one section's settings into what the chain runs: the 6-band EQ, the
+  // optional high-pass stage, and the compressor params.
+  function effective(cfg) {
+    if (!cfg.eqSimple) {
+      return { eq: cfg.eq, hpf: false, comp: cfg.compSimple ? simpleCompParams(cfg.simpleComp) : cfg.comp };
+    }
+    const eq = SIMPLE_BANDS.map((b) => ({
+      type: b.type, freq: b.freq, q: b.q, gain: Number(cfg.simpleEq[b.key]) || 0,
+      slope: 12, enabled: true
+    }));
+    return {
+      eq,
+      hpf: !!cfg.simpleEq.hpf,
+      comp: cfg.compSimple ? simpleCompParams(cfg.simpleComp) : cfg.comp
+    };
+  }
+
+  const COLLAPSE_KEYS = ['micSec', 'micEq', 'micComp', 'spkSec', 'spkEq', 'spkComp'];
+  const collapsed = () => Object.fromEntries(COLLAPSE_KEYS.map((k) => [k, false]));
+
   const DEFAULTS = {
     bypass: false,
-    ui: { eqStep: 0.25, rta: false },
+    ui: { eqStep: 0.25, rta: false, collapsed: collapsed() },
     mic: {
       gate: { enabled: true, threshold: -50 },
       eq: DEFAULT_EQ.map((b) => ({ ...b })),
       comp: { ...COMP_DEFAULT },
+      eqSimple: true,
+      simpleEq: { ...SIMPLE_EQ_DEFAULT },
+      compSimple: true,
+      simpleComp: { ...SIMPLE_COMP_DEFAULT },
       monitor: { enabled: false, deviceId: '', volume: 0.5 }
     },
     speaker: {
       gate: { enabled: false, threshold: -50 },
       eq: DEFAULT_EQ.map((b) => ({ ...b })),
-      comp: { ...COMP_DEFAULT }
+      comp: { ...COMP_DEFAULT },
+      eqSimple: true,
+      simpleEq: { ...SIMPLE_EQ_DEFAULT },
+      compSimple: true,
+      simpleComp: { ...SIMPLE_COMP_DEFAULT }
     }
   };
 
@@ -127,6 +183,8 @@
     outAnalyser.fftSize = 4096;
 
     const gate = ctx.createGain();
+    // Simple-EQ high-pass at 100 Hz. Set to all-pass when off.
+    const hpf = ctx.createBiquadFilter();
     const stages = [];
     for (let i = 0; i < BAND_COUNT * MAX_STAGES; i++) stages.push(ctx.createBiquadFilter());
     const comp = ctx.createDynamicsCompressor();
@@ -137,7 +195,8 @@
 
     input.connect(inAnalyser);
     input.connect(gate);
-    gate.connect(stages[0]);
+    gate.connect(hpf);
+    hpf.connect(stages[0]);
     for (let i = 0; i < stages.length - 1; i++) stages[i].connect(stages[i + 1]);
     stages[stages.length - 1].connect(comp);
     comp.connect(makeup);
@@ -172,12 +231,16 @@
     }
 
     function apply(c) {
-      applyEq(c.eq);
-      comp.threshold.value = c.comp.threshold;
-      comp.ratio.value = c.comp.ratio;
-      comp.attack.value = c.comp.attack;
-      comp.release.value = c.comp.release;
-      makeup.gain.value = dbToLin(c.comp.makeup);
+      const e = effective(c);
+      applyEq(e.eq);
+      hpf.type = e.hpf ? 'highpass' : 'allpass';
+      hpf.frequency.value = HPF_FREQ;
+      hpf.Q.value = 0.707;
+      comp.threshold.value = e.comp.threshold;
+      comp.ratio.value = e.comp.ratio;
+      comp.attack.value = e.comp.attack;
+      comp.release.value = e.comp.release;
+      makeup.gain.value = dbToLin(e.comp.makeup);
       gateOn = !!(c.gate && c.gate.enabled);
       threshold = c.gate ? c.gate.threshold : -50;
     }
@@ -287,12 +350,28 @@
     BAND_COUNT,
     logBins,
     responseDb,
+    effective,
+    simpleCompParams,
+    SIMPLE_BANDS,
+    COLLAPSE_KEYS,
     BAND_TYPES,
     BAND_OPTIONS,
     HISTORY_MS,
     HISTORY_LEN,
     defaults: () => clone(DEFAULTS),
-    normalize: (s) => merge(DEFAULTS, s),
+    normalize: (s) => {
+      const out = merge(DEFAULTS, s);
+      // Settings saved before Simple mode existed keep their full EQ and compressor.
+      // Only fresh installs (no saved section) get the Simple defaults.
+      if (isPlain(s)) {
+        for (const sec of ['mic', 'speaker']) {
+          if (!isPlain(s[sec])) continue;
+          if (!('eqSimple' in s[sec])) out[sec].eqSimple = false;
+          if (!('compSimple' in s[sec])) out[sec].compSimple = false;
+        }
+      }
+      return out;
+    },
     buildChain
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

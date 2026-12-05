@@ -59,13 +59,21 @@ body {
   background: var(--bg);
   box-sizing: border-box;
 }
-header { display: flex; align-items: center; gap: 16px; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+/* Narrower layouts when Mic or Speaker is minimized. The header wraps to fit. */
+body.one-col { width: 420px; }
+body.no-col { width: 380px; }
 header h1 { font-size: 16px; margin: 0; flex: 1; }
 .bypass, .eqstep { display: flex; align-items: center; gap: 4px; }
 select, input[type=text] { font: inherit; padding: 3px 6px; border: 1px solid var(--border); border-radius: 6px; color: var(--text); background: var(--bg); }
 kbd { font-size: 10px; background: var(--kbd-bg); border: 1px solid var(--kbd-border); border-radius: 4px; padding: 1px 4px; }
 
 .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 8px; }
+/* A minimized column shrinks to its title strip; the other column takes the rest. */
+.columns.mic-off:not(.spk-off) { grid-template-columns: auto 1fr; }
+.columns:not(.mic-off).spk-off { grid-template-columns: 1fr auto; }
+.columns.mic-off.spk-off { grid-template-columns: auto auto; }
+.col.collapsed h2 { white-space: nowrap; }
 .col h2 { font-size: 13px; margin: 6px 0; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
 .block { margin-top: 8px; }
 h3 { font-size: 11px; margin: 6px 0 4px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
@@ -118,3 +126,9 @@ button:hover { background: var(--surface-hover); }
 .chip.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 .hint { color: var(--hint); font-size: 11px; margin: 4px 0; }
 #status { color: var(--error); }
+
+/* Minimize: a collapsed box hides its body and keeps its header. Audio is not affected. */
+.min { float: right; width: 22px; height: 18px; padding: 0; line-height: 16px; font-size: 13px; font-weight: 600; }
+.collapsed > .body { display: none; }
+.mode { margin: 4px 0; }
+[hidden] { display: none !important; }

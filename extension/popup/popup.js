@@ -17,6 +17,35 @@
   const fromLogPos = (p) => 20 * Math.pow(1000, p / 1000);
   const snap = (v, step) => Number((Math.round(v / step) * step).toFixed(4));
   const clone = (o) => JSON.parse(JSON.stringify(o));
+  const sec = (which) => (which === 'mic' ? settings.mic : settings.speaker);
+
+  // One-line explanations shown on hover.
+  const TIPS = {
+    gate: 'Mutes the input when it falls below the threshold, so background noise stops between words.',
+    gateThreshold: 'Level below which the gate closes. Raise it to cut more background noise.',
+    eqSimple: 'Switch between the full 6-band EQ and the simple six-slider EQ.',
+    hpf: 'Cuts rumble below 100 Hz.',
+    bass: 'Warmth and chest, 100-300 Hz.',
+    body: 'Fullness of the voice, 300-600 Hz.',
+    honky: 'Nasal or boxy tone, 600 Hz-1 kHz. Cut to reduce it.',
+    clarity: 'Presence and word clarity, 1-4 kHz.',
+    consonants: 'Crispness of consonants such as s, t and k, 4-6 kHz.',
+    air: 'Brightness and sparkle, 6 kHz and up.',
+    compSimple: 'Switch between the full compressor and the single Compression slider.',
+    compAmount: 'How hard the signal is squeezed. Higher means more compression and a more even level.',
+    autoGain: 'Raises the level after compression so quiet parts come up. Adds up to about 6 dB.',
+    threshold: 'Level where compression starts. Lower means more of the signal is compressed.',
+    ratio: 'How much the level above the threshold is reduced.',
+    attack: 'How quickly compression starts after a loud sound.',
+    release: 'How quickly compression lets go after the sound drops.',
+    makeup: 'Gain added after compression to bring the level back up.',
+    monitor: 'Plays the processed mic to your headphones. Use headphones to avoid feedback.',
+    monitorVol: 'Loudness of the headphone monitor.'
+  };
+  const withTip = (el, text) => {
+    if (text) el.title = text;
+    return el;
+  };
 
   let settings = PP.normalize(null);
   let eqMounts = null;
@@ -89,25 +118,105 @@
   // cfg is a normalized section (settings.mic or settings.speaker): gate.
   function renderFilters(container, cfg) {
     container.replaceChildren(
-      check('Noise gate', cfg.gate.enabled, (v) => { cfg.gate.enabled = v; }),
-      slider('Threshold', -90, -20, 1, cfg.gate.threshold, (v) => `${v} dB`, (v) => { cfg.gate.threshold = v; })
+      withTip(check('Noise gate', cfg.gate.enabled, (v) => { cfg.gate.enabled = v; }), TIPS.gate),
+      withTip(slider('Threshold', -90, -20, 1, cfg.gate.threshold, (v) => `${v} dB`, (v) => { cfg.gate.threshold = v; }), TIPS.gateThreshold)
     );
   }
 
-  function renderComp(container, comp) {
-    container.replaceChildren();
-    const knob = (label, min, max, step, value, fmt, onChange) =>
-      PPKnob.create({
+  // Full compressor (knobs) or Simple compressor (one Compression slider), per section.
+  function renderCompSection(which) {
+    const cfg = sec(which);
+    const box = $(which === 'mic' ? 'micComp' : 'spkComp');
+    const modeBox = $(which === 'mic' ? 'micCompMode' : 'spkCompMode');
+    modeBox.replaceChildren(
+      withTip(check('Simple compressor', cfg.compSimple, (v) => {
+        cfg.compSimple = v;
+        renderCompSection(which);
+      }), TIPS.compSimple)
+    );
+    if (cfg.compSimple) {
+      box.className = '';
+      box.replaceChildren(
+        withTip(slider('Compression', 0, 1, 0.01, cfg.simpleComp.amount, (v) => `${Math.round(v * 100)}%`, (v) => { cfg.simpleComp.amount = v; }), TIPS.compAmount),
+        withTip(check('Auto gain', cfg.simpleComp.autoGain, (v) => { cfg.simpleComp.autoGain = v; }), TIPS.autoGain)
+      );
+      return;
+    }
+    const comp = cfg.comp;
+    box.className = 'knobs';
+    const knob = (label, tip, min, max, step, value, fmt, onChange) =>
+      withTip(PPKnob.create({
         label, min, max, step, value, fmt,
         onChange: (v) => { onChange(v); changed(); }
-      }).el;
-    container.append(
-      knob('Threshold', -60, 0, 1, comp.threshold, (v) => `${v} dB`, (v) => { comp.threshold = v; }),
-      knob('Ratio', 1, 20, 0.5, comp.ratio, (v) => `${v}:1`, (v) => { comp.ratio = v; }),
-      knob('Attack', 1, 500, 1, comp.attack * 1000, (v) => `${v} ms`, (v) => { comp.attack = v / 1000; }),
-      knob('Release', 50, 1000, 5, comp.release * 1000, (v) => `${v} ms`, (v) => { comp.release = v / 1000; }),
-      knob('Makeup', 0, 24, 0.5, comp.makeup, dbText, (v) => { comp.makeup = v; })
+      }).el, tip);
+    box.replaceChildren(
+      knob('Threshold', TIPS.threshold, -60, 0, 1, comp.threshold, (v) => `${v} dB`, (v) => { comp.threshold = v; }),
+      knob('Ratio', TIPS.ratio, 1, 20, 0.5, comp.ratio, (v) => `${v}:1`, (v) => { comp.ratio = v; }),
+      knob('Attack', TIPS.attack, 1, 500, 1, comp.attack * 1000, (v) => `${v} ms`, (v) => { comp.attack = v / 1000; }),
+      knob('Release', TIPS.release, 50, 1000, 5, comp.release * 1000, (v) => `${v} ms`, (v) => { comp.release = v / 1000; }),
+      knob('Makeup', TIPS.makeup, 0, 24, 0.5, comp.makeup, dbText, (v) => { comp.makeup = v; })
     );
+  }
+
+  // Full 6-band EQ graph, or Simple EQ (HPF toggle plus six gain sliders), per section.
+  function renderEq(which) {
+    const cfg = sec(which);
+    const box = $(which === 'mic' ? 'micEq' : 'spkEq');
+    const modeBox = $(which === 'mic' ? 'micEqMode' : 'spkEqMode');
+    modeBox.replaceChildren(
+      withTip(check('Simple EQ', cfg.eqSimple, (v) => {
+        cfg.eqSimple = v;
+        renderEq(which);
+      }), TIPS.eqSimple)
+    );
+    if (!cfg.eqSimple) {
+      eqMounts[which] = PPEq.mount(box, { onChange: changed });
+      eqMounts[which].setSection(cfg, settings.ui.eqStep);
+      return;
+    }
+    eqMounts[which] = null;
+    const s = cfg.simpleEq;
+    const band = (key, label) =>
+      withTip(slider(label, -12, 12, 0.5, s[key], dbText, (v) => { s[key] = v; }), TIPS[key]);
+    box.replaceChildren(
+      withTip(check('High-pass 100 Hz', s.hpf, (v) => { s.hpf = v; }), TIPS.hpf),
+      band('bass', 'Bass'),
+      band('body', 'Body'),
+      band('honky', 'Honky'),
+      band('clarity', 'Clarity'),
+      band('consonants', 'Consonants'),
+      band('air', 'Air')
+    );
+  }
+
+  // Set only when this popup is running in its own pop-out window.
+  let ownWindowId = null;
+
+  // In a pop-out window, shrink or grow the window to fit the current layout.
+  async function fitWindow() {
+    if (ownWindowId === null) return;
+    await new Promise((r) => requestAnimationFrame(r));
+    const frame = window.outerWidth - window.innerWidth;
+    chrome.windows.update(ownWindowId, { width: document.body.offsetWidth + frame }).catch(() => {});
+  }
+
+  // Collapsed boxes hide their body. The audio chain is not touched.
+  function applyCollapse() {
+    document.querySelectorAll('.min').forEach((btn) => {
+      const on = !!settings.ui.collapsed[btn.dataset.min];
+      btn.closest('[data-box]').classList.toggle('collapsed', on);
+      btn.textContent = on ? '+' : '−';
+      btn.title = on ? 'Expand this section' : 'Minimize this section. Audio keeps running.';
+    });
+    // Collapsing Mic or Speaker folds that column to a strip and narrows the layout.
+    const micOff = !!settings.ui.collapsed.micSec;
+    const spkOff = !!settings.ui.collapsed.spkSec;
+    const main = document.querySelector('.columns');
+    main.classList.toggle('mic-off', micOff);
+    main.classList.toggle('spk-off', spkOff);
+    document.body.classList.toggle('one-col', micOff !== spkOff);
+    document.body.classList.toggle('no-col', micOff && spkOff);
+    fitWindow();
   }
 
   function renderMonitor() {
@@ -117,8 +226,8 @@
     const sel = document.createElement('select');
     sel.addEventListener('change', () => { m.deviceId = sel.value; changed(); });
     box.append(
-      check('Monitor to headphones', m.enabled, (v) => { m.enabled = v; }),
-      slider('Volume', 0, 1, 0.01, m.volume, (v) => `${Math.round(v * 100)}%`, (v) => { m.volume = v; }),
+      withTip(check('Monitor to headphones', m.enabled, (v) => { m.enabled = v; }), TIPS.monitor),
+      withTip(slider('Volume', 0, 1, 0.01, m.volume, (v) => `${Math.round(v * 100)}%`, (v) => { m.volume = v; }), TIPS.monitorVol),
       sel
     );
     fillDeviceSelect(sel);
@@ -141,7 +250,7 @@
   // ---- Presets (chips) ----
   async function currentHost() {
     try {
-      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      const tab = await targetTab();
       return tab && tab.url ? new URL(tab.url).hostname : '';
     } catch (e) {
       return '';
@@ -205,7 +314,9 @@
     const { presets } = await presetStore();
     if (!presets[name]) return;
     selectedPreset = name;
+    const collapsed = settings.ui.collapsed; // minimize state belongs to the window, not the preset
     settings = PP.normalize(presets[name]);
+    settings.ui.collapsed = collapsed;
     await chrome.storage.local.set({ settings });
     renderAll();
   }
@@ -273,13 +384,32 @@
     if (!on) { spk.in = []; spk.out = []; spkSpec = null; }
   }
 
+  // The tab to process: the active tab in the normal window used last. In the pop-out
+  // window, the pop-out's own tab is this extension page, which Chrome cannot capture.
+  async function targetTab() {
+    if (ownWindowId === null) {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      return tab;
+    }
+    const win = await chrome.windows.getLastFocused({ windowTypes: ['normal'] }).catch(() => null);
+    if (!win) return undefined;
+    const [tab] = await chrome.tabs.query({ active: true, windowId: win.id });
+    return tab;
+  }
+
+  const CAPTURABLE = /^https?:\/\//;
+
   async function toggleTab() {
     const st = await chrome.runtime.sendMessage({ type: 'status' });
     let res;
     if (speakerActive(st)) {
       res = await chrome.runtime.sendMessage({ type: 'stop-tab' });
     } else {
-      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      const tab = await targetTab();
+      if (!tab || !CAPTURABLE.test(tab.url || '')) {
+        showStatus('Chrome cannot capture this page. Click a normal web page (not chrome://, the Web Store, or PrePresenter itself), then press Process this tab.');
+        return;
+      }
       res = await chrome.runtime.sendMessage({ type: 'start-tab', tabId: tab.id });
     }
     showStatus(res && res.ok === false ? res.error : '');
@@ -328,8 +458,8 @@
       rtaState.mic = null;
     }
     rtaState.spk = spkSpec ? follow(rtaState.spk, spkSpec) : null;
-    eqMounts.mic.setSpectrum(rtaState.mic);
-    eqMounts.spk.setSpectrum(rtaState.spk);
+    if (eqMounts.mic) eqMounts.mic.setSpectrum(rtaState.mic);
+    if (eqMounts.spk) eqMounts.spk.setSpectrum(rtaState.spk);
   }
 
   // The offscreen document only sends spectrum data after a recent ping.
@@ -349,24 +479,30 @@
     $('eqStep').value = String(settings.ui.eqStep);
     syncRtaButton();
     renderFilters($('micGate'), settings.mic);
-    eqMounts.mic.setSection(settings.mic, settings.ui.eqStep);
-    renderComp($('micComp'), settings.mic.comp);
+    renderEq('mic');
+    renderCompSection('mic');
     renderMonitor();
     renderFilters($('spkGate'), settings.speaker);
-    eqMounts.spk.setSection(settings.speaker, settings.ui.eqStep);
-    renderComp($('spkComp'), settings.speaker.comp);
+    renderEq('spk');
+    renderCompSection('spk');
+    applyCollapse();
     renderChips();
   }
 
   async function init() {
-    eqMounts = {
-      mic: PPEq.mount($('micEq'), { onChange: changed }),
-      spk: PPEq.mount($('spkEq'), { onChange: changed })
-    };
+    eqMounts = { mic: null, spk: null };
     const { settings: stored } = await chrome.storage.local.get('settings');
     settings = PP.normalize(stored);
+    const inWindow = new URLSearchParams(location.search).has('window');
+    if (inWindow) ownWindowId = (await chrome.windows.getCurrent()).id;
     renderAll();
     refreshTab();
+
+    document.querySelectorAll('.min').forEach((btn) => btn.addEventListener('click', () => {
+      settings.ui.collapsed[btn.dataset.min] = !settings.ui.collapsed[btn.dataset.min];
+      applyCollapse();
+      changed();
+    }));
 
     $('bypass').addEventListener('change', () => {
       settings.bypass = $('bypass').checked;
@@ -374,8 +510,8 @@
     });
     $('eqStep').addEventListener('change', () => {
       settings.ui.eqStep = Number($('eqStep').value);
-      eqMounts.mic.setSection(settings.mic, settings.ui.eqStep);
-      eqMounts.spk.setSection(settings.speaker, settings.ui.eqStep);
+      if (eqMounts.mic) eqMounts.mic.setSection(settings.mic, settings.ui.eqStep);
+      if (eqMounts.spk) eqMounts.spk.setSection(settings.speaker, settings.ui.eqStep);
       changed();
     });
     $('testMic').addEventListener('click', toggleTest);
@@ -390,8 +526,8 @@
       } else {
         rtaState.mic = null;
         rtaState.spk = null;
-        eqMounts.mic.setSpectrum(null);
-        eqMounts.spk.setSpectrum(null);
+        if (eqMounts.mic) eqMounts.mic.setSpectrum(null);
+        if (eqMounts.spk) eqMounts.spk.setSpectrum(null);
       }
       changed();
     });
