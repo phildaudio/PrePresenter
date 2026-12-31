@@ -9,6 +9,18 @@ A Chrome extension (Manifest V3) that applies EQ, compression and a noise gate t
 
 No build step. The extension folder is loaded as-is. Everything runs on your machine, with no network requests and no analytics. See `extension/PRIVACY.md`.
 
+## Install
+
+**Easiest: the release zip.** Its `manifest.json` is at the top, so there is no folder to find.
+
+1. Download `PrePresenter-<version>.zip` from the [Releases](https://github.com/phildaudio/PrePresenter/releases) page.
+2. Unzip it into a folder that you keep. Chrome loads the extension from that folder.
+3. Open `chrome://extensions` and turn on **Developer mode** (top right).
+4. Click **Load unpacked** and choose the unzipped folder.
+5. Pin PrePresenter from Chrome's puzzle-piece button.
+
+**From the source download (Code > Download ZIP or `git clone`):** in step 4, choose the **`extension`** folder inside the download, not the top folder. The top folder has no `manifest.json`, and Chrome then says that the manifest is missing.
+
 Each channel is a FlannelStrip. The Mic FlannelStrip has a gate, a mono EQ, a compressor and makeup gain, with no goodies and no L/R split. The Speaker FlannelStrip is the full FlannelStrip.
 
 ### Goodies
@@ -36,11 +48,12 @@ PrePresenter/
 └── extension/     the folder Chrome loads (manifest.json lives here)
 ```
 
-## Load and reload
+## Load and reload (development)
 
 1. Open `chrome://extensions` and turn on **Developer mode**.
 2. Click **Load unpacked** and select the `extension` folder inside this project.
 3. After any code change, click the reload arrow on the PrePresenter card.
+4. To build the release zip, run `tools/package.sh`. It writes `dist/PrePresenter-<version>.zip`.
 
 Chrome only. Test it on Zoom web (`zoom.us/test`) and Skype web (`web.skype.com`).
 
