@@ -1,5 +1,6 @@
-// Scrolling 10-second compressor graph. Green = input level (unaffected),
-// red = output level (after compression), grey = gain reduction between them.
+// Scrolling 10-second compressor graph. Muted line = input level (unaffected),
+// accent line = output level (after compression), grey area = gain reduction between them.
+// Colours are read from the CSS tokens (--accent, --muted, --line, --surface-raised).
 // Exposes globalThis.PPGraph.draw(canvas, inDb, outDb, capacity).
 (function (root) {
   'use strict';
@@ -17,14 +18,22 @@
     // Samples are right-aligned: the newest sits at the right edge.
     const x = (i) => ((capacity - inDb.length + i) / (capacity - 1)) * w;
 
+    // Colours come from the CSS tokens of the strip, so both themes work.
+    const cs = getComputedStyle(canvas);
+    const tok = (name, fallback) => cs.getPropertyValue(name).trim() || fallback;
+    const cAccent = tok('--accent', '#8fa9cc');
+    const cMuted = tok('--muted', '#a3a8b0');
+    const cLine = tok('--line', '#2f3238');
+
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = '#111';
+    ctx.fillStyle = tok('--surface-raised', '#24272d');
     ctx.fillRect(0, 0, w, h);
 
-    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.strokeStyle = cLine;
     ctx.lineWidth = 1;
-    ctx.fillStyle = 'rgba(255,255,255,0.35)';
-    ctx.font = '9px system-ui, sans-serif';
+    ctx.fillStyle = cMuted;
+    // The canvas is drawn at about 1:1, so 13 px here is about 13 px on screen.
+    ctx.font = '13px Inter, system-ui, sans-serif';
     [-12, -24, -36, -48].forEach((db) => {
       const yy = Math.round(y(db)) + 0.5;
       ctx.beginPath();
@@ -41,8 +50,10 @@
     inDb.forEach((v, i) => (i === 0 ? ctx.moveTo(x(i), y(v)) : ctx.lineTo(x(i), y(v))));
     for (let i = outDb.length - 1; i >= 0; i--) ctx.lineTo(x(i), y(outDb[i]));
     ctx.closePath();
-    ctx.fillStyle = 'rgba(160,160,170,0.25)';
+    ctx.fillStyle = cMuted;
+    ctx.globalAlpha = 0.25;
     ctx.fill();
+    ctx.globalAlpha = 1;
 
     const trace = (arr, color) => {
       ctx.beginPath();
@@ -51,8 +62,8 @@
       ctx.lineWidth = 1.5;
       ctx.stroke();
     };
-    trace(inDb, '#34c759');
-    trace(outDb, '#ff453a');
+    trace(inDb, cMuted);
+    trace(outDb, cAccent);
   }
 
   root.PPGraph = { draw };

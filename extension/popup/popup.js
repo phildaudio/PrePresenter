@@ -9,6 +9,12 @@
     bell: 'Bell', lowshelf: 'Low shelf', highshelf: 'High shelf',
     highpass: 'High-pass', lowpass: 'Low-pass', notch: 'Notch'
   };
+  // Goodies ranges. Values match docs/FLANNELSTRIP-SPEC.md, "Parameters" table (PP does not export them).
+  const GOODIES_PAN_RANGE = [-1, 1];
+  const GOODIES_VOL_RANGE_DB = [-24, 6];
+  const GOODIES_PAN_STEP = 0.05; // PLACEHOLDER (owner to set)
+  const GOODIES_VOL_STEP = 0.5; // PLACEHOLDER (owner to set)
+  const GOODIES_OPEN_KEY = 'prepresenter.goodiesOpen'; // PLACEHOLDER (owner to set)
   const SPK_CAP = 50; // 10 s at the 200 ms levels interval
 
   const dbText = (v) => `${v > 0 ? '+' : ''}${Number(v).toFixed(2)} dB`;
@@ -40,7 +46,12 @@
     release: 'How quickly compression lets go after the sound drops.',
     makeup: 'Gain added after compression to bring the level back up.',
     monitor: 'Plays the processed mic to your headphones. Use headphones to avoid feedback.',
-    monitorVol: 'Loudness of the headphone monitor.'
+    monitorVol: 'Loudness of the headphone monitor.',
+    goodiesOn: 'Turns the Goodies stage on. When it is bypassed the audio is unchanged.',
+    goodiesPan: 'Where this input channel goes in the stereo image. -1 is left, +1 is right.',
+    goodiesVol: 'Level of this channel, -24 to +6 dB.',
+    goodiesPhase: 'Flips the polarity of this channel.',
+    goodiesMono: 'Sums left and right to one signal and sends it to both sides. Applied last.'
   };
   const withTip = (el, text) => {
     if (text) el.title = text;
@@ -87,10 +98,21 @@
     input.max = max;
     input.step = step;
     input.value = value;
+    // Track fill for the CSS: from the 0 point (centre of a gain slider) to the value, else from the left.
+    const lo = Number(min);
+    const span = Number(max) - lo;
+    const frac = (v) => (span > 0 ? Math.min(1, Math.max(0, (v - lo) / span)) : 0);
+    const zero = lo < 0 && Number(max) > 0 ? frac(0) : 0;
+    const setFill = (v) => {
+      input.style.setProperty('--fill-from', String(Math.min(zero, frac(v))));
+      input.style.setProperty('--fill-to', String(Math.max(zero, frac(v))));
+    };
+    setFill(Number(value));
     const out = document.createElement('output');
     out.textContent = fmt(Number(value));
     input.addEventListener('input', () => {
       const v = Number(input.value);
+      setFill(v);
       out.textContent = fmt(v);
       onChange(v);
       changed();
@@ -115,6 +137,28 @@
     return row;
   }
 
+  // Two-segment control for the Simple / full mode of an EQ or compressor. The handler body is the
+  // one the old checkbox ran: set the flag, re-render, then changed().
+  function segmented(isSimple, fullLabel, onChange) {
+    const wrap = document.createElement('div');
+    wrap.className = 'seg';
+    wrap.setAttribute('role', 'group');
+    [['Simple', true], [fullLabel, false]].forEach(([text, simple]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = text;
+      b.classList.toggle('on', isSimple === simple);
+      b.setAttribute('aria-pressed', String(isSimple === simple));
+      b.addEventListener('click', () => {
+        if (isSimple === simple) return;
+        onChange(simple);
+        changed();
+      });
+      wrap.append(b);
+    });
+    return wrap;
+  }
+
   // cfg is a normalized section (settings.mic or settings.speaker): gate.
   function renderFilters(container, cfg) {
     container.replaceChildren(
@@ -129,7 +173,10 @@
     const box = $(which === 'mic' ? 'micComp' : 'spkComp');
     const modeBox = $(which === 'mic' ? 'micCompMode' : 'spkCompMode');
     modeBox.replaceChildren(
-      withTip(check('Simple compressor', cfg.compSimple, (v) => {
+      withTip(segmented(cfg.compSimple, 'Full', (v) => {
+        // Carry the sound into the other mode.
+        if (!v) cfg.comp = PP.compSimpleToFull(cfg.simpleComp);
+        else cfg.simpleComp = PP.compFullToSimple(cfg.comp, cfg.simpleComp);
         cfg.compSimple = v;
         renderCompSection(which);
       }), TIPS.compSimple)
@@ -164,13 +211,16 @@
     const box = $(which === 'mic' ? 'micEq' : 'spkEq');
     const modeBox = $(which === 'mic' ? 'micEqMode' : 'spkEqMode');
     modeBox.replaceChildren(
-      withTip(check('Simple EQ', cfg.eqSimple, (v) => {
+      withTip(segmented(cfg.eqSimple, 'Parametric', (v) => {
+        // Carry the sound into the other mode.
+        if (!v) cfg.eq = PP.simpleToFull(cfg.simpleEq, which === 'spk' ? 'speaker' : 'mic');
+        else cfg.simpleEq = PP.fullToSimple(cfg.eq);
         cfg.eqSimple = v;
         renderEq(which);
       }), TIPS.eqSimple)
     );
     if (!cfg.eqSimple) {
-      eqMounts[which] = PPEq.mount(box, { onChange: changed });
+      eqMounts[which] = PPEq.mount(box, { onChange: changed, split: which === 'spk' });
       eqMounts[which].setSection(cfg, settings.ui.eqStep);
       return;
     }
@@ -200,10 +250,48 @@
     chrome.windows.update(ownWindowId, { width: document.body.offsetWidth + frame }).catch(() => {});
   }
 
+  // Goodies open state lives in localStorage, not settings.ui.collapsed: normalize() keeps only the
+  // keys in COLLAPSE_KEYS (audio-chain.js), so a new key there would be dropped on load.
+  const goodiesOpen = () => {
+    try { return localStorage.getItem(GOODIES_OPEN_KEY) === '1'; } catch (e) { return false; }
+  };
+  const setGoodiesOpen = (open) => {
+    try { localStorage.setItem(GOODIES_OPEN_KEY, open ? '1' : '0'); } catch (e) { /* ignore */ }
+  };
+  const isCollapsed = (key) => (key === 'spkGoodies' ? !goodiesOpen() : !!settings.ui.collapsed[key]);
+
+  // Goodies block (Speaker strip only). Controls stay usable when bypassed; they only look dimmed.
+  function syncGoodies() {
+    const on = !!settings.speaker.goodies.enabled;
+    $('goodiesOn').checked = on;
+    $('goodiesTag').textContent = on ? 'On' : 'Bypassed';
+    $('goodiesTag').closest('.goodies').classList.toggle('bypassed', !on);
+  }
+
+  function renderGoodies() {
+    const g = settings.speaker.goodies;
+    const body = $('goodiesBody');
+    body.textContent = '';
+    const panFmt = (v) => `${v > 0 ? '+' : ''}${v.toFixed(2)}`;
+    const [pMin, pMax] = GOODIES_PAN_RANGE;
+    const [vMin, vMax] = GOODIES_VOL_RANGE_DB;
+    body.append(
+      withTip(slider('Pan L', pMin, pMax, GOODIES_PAN_STEP, g.L.pan, panFmt, (v) => { g.L.pan = v; }), TIPS.goodiesPan),
+      withTip(slider('Pan R', pMin, pMax, GOODIES_PAN_STEP, g.R.pan, panFmt, (v) => { g.R.pan = v; }), TIPS.goodiesPan),
+      withTip(slider('Volume L', vMin, vMax, GOODIES_VOL_STEP, g.L.volume, dbText, (v) => { g.L.volume = v; }), TIPS.goodiesVol),
+      withTip(slider('Volume R', vMin, vMax, GOODIES_VOL_STEP, g.R.volume, dbText, (v) => { g.R.volume = v; }), TIPS.goodiesVol),
+      withTip(check('Phase flip L', g.L.phase, (v) => { g.L.phase = v; }), TIPS.goodiesPhase),
+      withTip(check('Phase flip R', g.R.phase, (v) => { g.R.phase = v; }), TIPS.goodiesPhase),
+      withTip(check('Mono sum', g.mono, (v) => { g.mono = v; }), TIPS.goodiesMono)
+    );
+    withTip($('goodiesOn'), TIPS.goodiesOn);
+    syncGoodies();
+  }
+
   // Collapsed boxes hide their body. The audio chain is not touched.
   function applyCollapse() {
     document.querySelectorAll('.min').forEach((btn) => {
-      const on = !!settings.ui.collapsed[btn.dataset.min];
+      const on = isCollapsed(btn.dataset.min);
       btn.closest('[data-box]').classList.toggle('collapsed', on);
       btn.textContent = on ? '+' : '−';
       btn.title = on ? 'Expand this section' : 'Minimize this section. Audio keeps running.';
@@ -474,7 +562,114 @@
     b.textContent = settings.ui.rta ? 'RTA on' : 'RTA off';
   }
 
+  // Shirt art. renderShirt paints one strip. The picker edits the strip that opened it.
+  const shirtCol = (which) => document.querySelector(`.col[data-box="${which === 'mic' ? 'micSec' : 'spkSec'}"]`);
+  const shirtIcon = (sh) => `../assets/icons/flannel_${sh.cut}_${sh.colour}.png`;
+  let shirtOpenFor = null;
+
+  function renderShirt(which) {
+    const col = shirtCol(which);
+    if (!col) return;
+    const sh = sec(which).shirt;
+    const theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+    col.style.setProperty('--shirt-url', `url("../assets/shirts/${sh.cut}_${sh.colour}.svg")`);
+    if (sh.accentFollows) {
+      col.style.setProperty('--accent', PP.shirtAccent(PP.SHIRT_HUES[sh.colour], theme));
+      col.style.setProperty('--accent-ink', theme === 'light' ? '#fff' : '#11151a'); // same as --accent-slate-ink
+    } else {
+      col.style.removeProperty('--accent');
+      col.style.removeProperty('--accent-ink');
+    }
+    const img = col.querySelector('.shirt-btn img');
+    if (img) img.src = shirtIcon(sh);
+  }
+
+  function syncShirtPicker() {
+    if (!shirtOpenFor) return;
+    const sh = sec(shirtOpenFor).shirt;
+    $('shirtGrid').querySelectorAll('button').forEach((b) => {
+      const on = b.dataset.cut === sh.cut && b.dataset.colour === sh.colour;
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.classList.toggle('current', on);
+    });
+    $('shirtAccentFollows').checked = !!sh.accentFollows;
+  }
+
+  function closeShirtPicker() {
+    shirtOpenFor = null;
+    $('shirtPicker').hidden = true;
+  }
+
+  function openShirtPicker(which) {
+    const picker = $('shirtPicker');
+    const grid = $('shirtGrid');
+    if (!grid.firstChild) {
+      PP.SHIRT_CUTS.forEach((cut) => PP.SHIRT_COLOURS.forEach((colour) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.dataset.cut = cut;
+        b.dataset.colour = colour;
+        const label = `${cut.replace('_', ' ')}, ${colour.replace('_', ' ')}`;
+        b.title = label;
+        b.setAttribute('aria-label', label);
+        const img = document.createElement('img');
+        img.alt = '';
+        img.src = shirtIcon({ cut, colour });
+        b.appendChild(img);
+        b.addEventListener('click', () => {
+          if (!shirtOpenFor) return;
+          const sh = sec(shirtOpenFor).shirt;
+          sh.cut = cut;
+          sh.colour = colour;
+          renderShirt(shirtOpenFor);
+          syncShirtPicker();
+          changed();
+        });
+        grid.appendChild(b);
+      }));
+    }
+    shirtOpenFor = which;
+    syncShirtPicker();
+    const btn = document.querySelector(`.shirt-btn[data-shirt="${which}"]`);
+    picker.hidden = false;
+    if (btn) {
+      const r = btn.getBoundingClientRect();
+      const left = Math.max(8, Math.min(r.left, Math.min(document.documentElement.clientWidth, document.body.getBoundingClientRect().right) - picker.offsetWidth - 8));
+      picker.style.left = `${left + window.scrollX}px`;
+      picker.style.top = `${r.bottom + 6 + window.scrollY}px`;
+    }
+  }
+
+  function initShirt() {
+    document.querySelectorAll('.shirt-btn').forEach((btn) => btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const which = btn.dataset.shirt;
+      if (shirtOpenFor === which) closeShirtPicker();
+      else openShirtPicker(which);
+    }));
+    $('shirtAccentFollows').addEventListener('change', () => {
+      if (!shirtOpenFor) return;
+      sec(shirtOpenFor).shirt.accentFollows = $('shirtAccentFollows').checked;
+      renderShirt(shirtOpenFor);
+      changed();
+    });
+    document.addEventListener('click', (e) => {
+      if (shirtOpenFor && !$('shirtPicker').contains(e.target)) closeShirtPicker();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && shirtOpenFor) {
+        const btn = document.querySelector(`.shirt-btn[data-shirt="${shirtOpenFor}"]`);
+        closeShirtPicker();
+        if (btn) btn.focus();
+      }
+    });
+    document.addEventListener('themechange', () => { renderShirt('mic'); renderShirt('spk'); });
+  }
+
   function renderAll() {
+    renderShirt('mic');
+    renderShirt('spk');
+    syncShirtPicker();
     $('bypass').checked = !!settings.bypass;
     $('eqStep').value = String(settings.ui.eqStep);
     syncRtaButton();
@@ -485,6 +680,7 @@
     renderFilters($('spkGate'), settings.speaker);
     renderEq('spk');
     renderCompSection('spk');
+    renderGoodies();
     applyCollapse();
     renderChips();
   }
@@ -496,13 +692,25 @@
     const inWindow = new URLSearchParams(location.search).has('window');
     if (inWindow) ownWindowId = (await chrome.windows.getCurrent()).id;
     renderAll();
+    initShirt();
     refreshTab();
 
     document.querySelectorAll('.min').forEach((btn) => btn.addEventListener('click', () => {
+      if (btn.dataset.min === 'spkGoodies') {
+        setGoodiesOpen(!goodiesOpen());
+        applyCollapse();
+        return;
+      }
       settings.ui.collapsed[btn.dataset.min] = !settings.ui.collapsed[btn.dataset.min];
       applyCollapse();
       changed();
     }));
+
+    $('goodiesOn').addEventListener('change', () => {
+      settings.speaker.goodies.enabled = $('goodiesOn').checked;
+      syncGoodies();
+      changed();
+    });
 
     $('bypass').addEventListener('change', () => {
       settings.bypass = $('bypass').checked;
@@ -513,6 +721,21 @@
       if (eqMounts.mic) eqMounts.mic.setSection(settings.mic, settings.ui.eqStep);
       if (eqMounts.spk) eqMounts.spk.setSection(settings.speaker, settings.ui.eqStep);
       changed();
+    });
+    // Gear menu: opens on the gear button, closes on an outside click or Escape.
+    const setGearOpen = (open) => {
+      $('gearMenu').hidden = !open;
+      $('gearBtn').setAttribute('aria-expanded', String(open));
+    };
+    $('gearBtn').addEventListener('click', () => setGearOpen($('gearMenu').hidden));
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.gear-wrap')) setGearOpen(false);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !$('gearMenu').hidden) {
+        setGearOpen(false);
+        $('gearBtn').focus();
+      }
     });
     $('testMic').addEventListener('click', toggleTest);
     $('tabBtn').addEventListener('click', toggleTab);

@@ -1,5 +1,6 @@
 // Theme for the popup. Dark is the default. The choice made with the
-// #themeToggle button is remembered in this extension's localStorage.
+// #themeToggle menu row is remembered in this extension's localStorage.
+// After a change it dispatches "themechange" on document so the canvases redraw.
 (function () {
   var KEY = 'theme';
   var root = document.documentElement;
@@ -15,7 +16,7 @@
     if (!btn) return;
 
     function label() {
-      btn.textContent = root.dataset.theme === 'dark' ? 'Light mode' : 'Dark mode';
+      btn.textContent = root.dataset.theme === 'dark' ? 'Theme: Dark' : 'Theme: Light';
     }
 
     btn.addEventListener('click', function () {
@@ -23,6 +24,7 @@
       localStorage.setItem(KEY, next);
       apply(next);
       label();
+      document.dispatchEvent(new CustomEvent('themechange', { detail: { theme: next } }));
     });
 
     label();

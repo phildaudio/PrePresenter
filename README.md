@@ -9,6 +9,24 @@ A Chrome extension (Manifest V3) that applies EQ, compression and a noise gate t
 
 No build step. The extension folder is loaded as-is. Everything runs on your machine, with no network requests and no analytics. See `extension/PRIVACY.md`.
 
+Each channel is a FlannelStrip. The Mic FlannelStrip has a gate, a mono EQ, a compressor and makeup gain, with no goodies and no L/R split. The Speaker FlannelStrip is the full FlannelStrip.
+
+### Goodies
+
+Speaker FlannelStrip only. Off by default. Pan L and R, volume L and R, phase flip L and R, and mono sum, last.
+
+### L/R link
+
+Speaker EQ bands only. Linked by default. An unlinked band draws L solid and R dashed.
+
+### Shirt picker
+
+Each strip shows a shirt. Click the shirt button to pick a cut and a colour. The shirt does not block the controls.
+
+### Accent
+
+The "Accent follows shirt" switch is on by default. When off, the accent is the slate blue.
+
 ## Project layout
 
 ```
@@ -47,7 +65,7 @@ All paths below are relative to `extension/`.
 | `content/meet-content.js` | Meeting page (isolated world) | Reads settings from `chrome.storage.local` and posts them to the page script. Applies a site preset on load (top frame only). |
 | `background/service-worker.js` | Extension background | Starts and stops tab capture, manages the offscreen document, handles the hotkey, and forwards settings changes. |
 | `offscreen/offscreen.html`, `offscreen.js` | Offscreen document | Speaker chain: takes the captured tab stream, processes it, and plays it to the default output. Sends meter levels every 200 ms. |
-| `popup/popup.html`, `popup.js`, `popup.css` | Popup | Two columns (Mic, Speaker), each with a gate, a 6-band parametric EQ and compressor knobs. Presets as chips below. Mic test and "Process this tab". |
+| `popup/popup.html`, `popup.js`, `popup.css` | Popup | Two columns (Mic FlannelStrip, Speaker FlannelStrip), each with a gate, a 6-band parametric EQ and compressor knobs. Presets as chips below. Mic test and "Process this tab". |
 | `popup/knob.js` | Popup | Rotary knob control (drag, scroll, double-click to reset). |
 | `popup/eqgraph.js` | Popup | DAW-style parametric EQ: draggable band nodes, summed response curve, selected-band knob strip. |
 | `popup/graph.js` | Popup | Scrolling 10-second graph: green = input, red = output after compression, grey = gain reduction. |
@@ -117,4 +135,4 @@ The Simple Compressor's auto gain, with its 6 dB cap, is based on the auto gain 
 - Meeting-page meters are not shown in the popup, since the popup cannot read the call's audio. Only the mic test and the speaker chain show meters.
 - Presets are in `storage.local`, not `storage.sync`, to avoid the 8 KB per-item sync quota.
 - The noise gate is a gain node driven by an analyser, not an AudioWorklet, to avoid loading a worklet file under the meeting page's CSP.
-- No icons yet, and the store listing is deferred until after testing.
+- The store listing is deferred until after testing.

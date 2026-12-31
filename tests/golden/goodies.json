@@ -1,0 +1,251 @@
+{
+  "description": "Goodies stage golden vectors. Expected values are computed from the spec in 'FlannelStrip Component.md' (goodies section), independently of the Rust code. The strip runs with a neutral chain: gate off, compressor off (ratio 1), flat EQ, high-pass off. Tolerance 1e-5.",
+  "neutral_settings": {
+    "gate.enabled": 0,
+    "comp.simple": 0,
+    "comp.threshold": 0,
+    "comp.ratio": 1,
+    "comp.makeup": 0,
+    "eq.simple": 1,
+    "simple.hpf": 0
+  },
+  "input": {
+    "L": [
+      0.1,
+      -0.2,
+      0.35,
+      0.0,
+      -0.45,
+      0.25,
+      0.8,
+      -0.6
+    ],
+    "R": [
+      0.05,
+      0.3,
+      -0.15,
+      0.5,
+      0.0,
+      -0.7,
+      0.2,
+      0.4
+    ]
+  },
+  "cases": [
+    {
+      "name": "bypassed_identity",
+      "settings": {},
+      "expect_L": [
+        0.1,
+        -0.2,
+        0.35,
+        0.0,
+        -0.45,
+        0.25,
+        0.8,
+        -0.6
+      ],
+      "expect_R": [
+        0.05,
+        0.3,
+        -0.15,
+        0.5,
+        0.0,
+        -0.7,
+        0.2,
+        0.4
+      ]
+    },
+    {
+      "name": "on_defaults_identity",
+      "settings": {
+        "goodies.enabled": 1
+      },
+      "expect_L": [
+        0.1,
+        -0.2,
+        0.35,
+        0.0,
+        -0.45,
+        0.25,
+        0.8,
+        -0.6
+      ],
+      "expect_R": [
+        0.05,
+        0.3,
+        -0.15,
+        0.5,
+        0.0,
+        -0.7,
+        0.2,
+        0.4
+      ]
+    },
+    {
+      "name": "pan_swap",
+      "settings": {
+        "goodies.enabled": 1,
+        "goodies.L.pan": 1,
+        "goodies.R.pan": -1
+      },
+      "expect_L": [
+        0.05,
+        0.3,
+        -0.15,
+        0.5,
+        0.0,
+        -0.7,
+        0.2,
+        0.4
+      ],
+      "expect_R": [
+        0.1,
+        -0.2,
+        0.35,
+        0.0,
+        -0.45,
+        0.25,
+        0.8,
+        -0.6
+      ]
+    },
+    {
+      "name": "right_minus_6db",
+      "settings": {
+        "goodies.enabled": 1,
+        "goodies.R.volume": -6
+      },
+      "expect_L": [
+        0.1,
+        -0.2,
+        0.35,
+        0.0,
+        -0.45,
+        0.25,
+        0.8,
+        -0.6
+      ],
+      "expect_R": [
+        0.025059362,
+        0.15035617,
+        -0.075178085,
+        0.250593617,
+        0.0,
+        -0.350831064,
+        0.100237447,
+        0.200474893
+      ]
+    },
+    {
+      "name": "right_phase_flip",
+      "settings": {
+        "goodies.enabled": 1,
+        "goodies.R.phase": 1
+      },
+      "expect_L": [
+        0.1,
+        -0.2,
+        0.35,
+        0.0,
+        -0.45,
+        0.25,
+        0.8,
+        -0.6
+      ],
+      "expect_R": [
+        -0.05,
+        -0.3,
+        0.15,
+        -0.5,
+        -0.0,
+        0.7,
+        -0.2,
+        -0.4
+      ]
+    },
+    {
+      "name": "mono_sum",
+      "settings": {
+        "goodies.enabled": 1,
+        "goodies.mono": 1
+      },
+      "expect_L": [
+        0.075,
+        0.05,
+        0.1,
+        0.25,
+        -0.225,
+        -0.225,
+        0.5,
+        -0.1
+      ],
+      "expect_R": [
+        0.075,
+        0.05,
+        0.1,
+        0.25,
+        -0.225,
+        -0.225,
+        0.5,
+        -0.1
+      ]
+    },
+    {
+      "name": "both_centre",
+      "settings": {
+        "goodies.enabled": 1,
+        "goodies.L.pan": 0,
+        "goodies.R.pan": 0
+      },
+      "expect_L": [
+        0.15,
+        0.1,
+        0.2,
+        0.5,
+        -0.45,
+        -0.45,
+        1.0,
+        -0.2
+      ],
+      "expect_R": [
+        0.15,
+        0.1,
+        0.2,
+        0.5,
+        -0.45,
+        -0.45,
+        1.0,
+        -0.2
+      ]
+    },
+    {
+      "name": "bypassed_ignores_settings",
+      "settings": {
+        "goodies.L.pan": 1,
+        "goodies.R.pan": -1,
+        "goodies.mono": 1
+      },
+      "expect_L": [
+        0.1,
+        -0.2,
+        0.35,
+        0.0,
+        -0.45,
+        0.25,
+        0.8,
+        -0.6
+      ],
+      "expect_R": [
+        0.05,
+        0.3,
+        -0.15,
+        0.5,
+        0.0,
+        -0.7,
+        0.2,
+        0.4
+      ]
+    }
+  ]
+}

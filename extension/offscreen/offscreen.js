@@ -31,7 +31,12 @@
     ctx = new AudioContext();
     await ctx.resume();
     const s = PP.normalize(settings);
-    chain = PP.buildChain(ctx, ctx.createMediaStreamSource(stream), s.speaker);
+    // Keep the speaker path at 2 channels end to end (docs/FLANNELSTRIP-SPEC.md, goodies).
+    const source = ctx.createMediaStreamSource(stream);
+    source.channelCount = 2;
+    source.channelCountMode = 'explicit';
+    source.channelInterpretation = 'speakers';
+    chain = PP.buildChain(ctx, source, s.speaker);
     chain.setBypass(!!s.bypass);
     // Tab audio is muted while captured, so this output is the only sound the user hears.
     chain.output.connect(ctx.destination);

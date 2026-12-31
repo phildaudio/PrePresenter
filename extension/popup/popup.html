@@ -8,23 +8,32 @@
 </head>
 <body>
   <header>
-    <h1>PrePresenter</h1>
-    <button id="themeToggle" type="button">Light mode</button>
-    <button id="tabBtn">Process this tab</button>
-    <span id="tabState" class="hint"></span>
-    <label class="bypass" title="Turns all processing off so you can hear the raw audio. Same as Alt+Shift+B."><input type="checkbox" id="bypass"> Bypass <kbd>Alt+Shift+B</kbd></label>
-    <button id="rtaToggle" class="rta-toggle" title="Shows a live spectrum behind the EQ curve.">RTA off</button>
-    <label class="eqstep" title="How much each EQ drag or key press changes the gain.">EQ step
-      <select id="eqStep">
-        <option value="0.25">0.25 dB</option>
-        <option value="0.5">0.5 dB</option>
-      </select>
-    </label>
+    <div class="head-left">
+      <h1>PrePresenter</h1>
+      <span id="tabState" class="hint"></span>
+    </div>
+    <div class="head-right">
+      <button id="tabBtn">Process this tab</button>
+      <label class="bypass" title="Turns all processing off so you can hear the raw audio. Same as Alt+Shift+B."><input type="checkbox" id="bypass"> Bypass <kbd>Alt+Shift+B</kbd></label>
+      <div class="gear-wrap">
+        <button id="gearBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="gearMenu" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button>
+        <div id="gearMenu" class="menu" role="menu" hidden>
+          <label class="eqstep" title="How much each EQ drag or key press changes the gain.">EQ step
+            <select id="eqStep">
+              <option value="0.25">0.25 dB</option>
+              <option value="0.5">0.5 dB</option>
+            </select>
+          </label>
+          <button id="rtaToggle" class="rta-toggle" type="button" title="Shows a live spectrum behind the EQ curve.">RTA off</button>
+          <button id="themeToggle" type="button">Theme: Dark</button>
+        </div>
+      </div>
+    </div>
   </header>
 
   <main class="columns">
     <section class="col" data-box="micSec">
-      <h2>Mic (input) <button class="min" data-min="micSec" type="button"></button></h2>
+      <h2><span class="strip-name">Mic FlannelStrip</span><span class="strip-tag">Stripped</span><span class="shirt-slot"><button class="shirt-btn" data-shirt="mic" type="button" aria-haspopup="dialog" aria-label="Choose shirt" title="Choose shirt"><img alt="" width="22" height="22"></button></span><button class="min" data-min="micSec" type="button"></button><span class="strip-sub">Input · mono · calls</span></h2>
       <div class="body">
         <div id="micGate"></div>
         <div class="block" data-box="micEq">
@@ -54,7 +63,7 @@
     </section>
 
     <section class="col" data-box="spkSec">
-      <h2>Speaker (this tab) <button class="min" data-min="spkSec" type="button"></button></h2>
+      <h2><span class="strip-name">Speaker FlannelStrip</span><span class="strip-tag">Full</span><span class="shirt-slot"><button class="shirt-btn" data-shirt="spk" type="button" aria-haspopup="dialog" aria-label="Choose shirt" title="Choose shirt"><img alt="" width="22" height="22"></button></span><button class="min" data-min="spkSec" type="button"></button><span class="strip-sub">Output, stereo · this tab</span></h2>
       <div class="body">
         <div id="spkGate"></div>
         <div class="block" data-box="spkEq">
@@ -71,6 +80,10 @@
             <div id="spkComp" class="knobs"></div>
             <canvas id="spkGraph" width="340" height="110"></canvas>
           </div>
+        </div>
+        <div class="block goodies" data-box="spkGoodies">
+          <h3>Goodies <span id="goodiesTag" class="tag"></span> <input type="checkbox" id="goodiesOn"> <button class="min" data-min="spkGoodies" type="button"></button></h3>
+          <div class="body"><div id="goodiesBody"></div></div>
         </div>
       </div>
     </section>
@@ -89,6 +102,11 @@
   </section>
 
   <p id="status" class="hint"></p>
+
+  <div id="shirtPicker" role="dialog" aria-label="Choose shirt" hidden>
+    <div id="shirtGrid" class="shirt-grid"></div>
+    <label class="shirt-follow"><input type="checkbox" id="shirtAccentFollows"><span>Accent follows shirt</span></label>
+  </div>
 
   <script src="../shared/audio-chain.js"></script>
   <script src="knob.js"></script>
